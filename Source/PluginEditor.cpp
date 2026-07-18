@@ -16,7 +16,11 @@ DriveTrimEditor::DriveTrimEditor (DriveTrimProcessor& p)
     attach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         proc.apvts, "drive", knob);
 
-    setSize (220, 260);
+    addAndMakeVisible (inputMeter);
+    addAndMakeVisible (outputMeter);
+
+    setSize (300, 260);
+    startTimerHz (30);
 }
 
 DriveTrimEditor::~DriveTrimEditor()
@@ -32,6 +36,34 @@ void DriveTrimEditor::paint (juce::Graphics& g)
 void DriveTrimEditor::resized()
 {
     auto r = getLocalBounds().reduced (20);
+
+    auto leftMeterArea = r.removeFromLeft (28);
+    r.removeFromLeft (12);
+    auto rightMeterArea = r.removeFromRight (28);
+    r.removeFromRight (12);
+
+    inputMeter.setBounds (leftMeterArea);
+    outputMeter.setBounds (rightMeterArea);
+
     label.setBounds (r.removeFromTop (24));
     knob.setBounds (r);
+}
+
+void DriveTrimEditor::timerCallback()
+{
+    inputMeter.updateLevel  (proc.getAndResetInputPeak());
+    outputMeter.updateLevel (proc.getAndResetOutputPeak());
+
+    constexpr int clipHoldFrames = 45; // ~1.5s at 30Hz
+
+    if (proc.getAndResetInputClip())
+        inputClipHoldFrames = clipHoldFrames;
+    if (proc.getAndResetOutputClip())
+        outputClipHoldFrames = clipHoldFrames;
+
+    inputMeter.setClipped  (inputClipHoldFrames  > 0);
+    outputMeter.setClipped (outputClipHoldFrames > 0);
+
+    if (inputClipHoldFrames  > 0) --inputClipHoldFrames;
+    if (outputClipHoldFrames > 0) --outputClipHoldFrames;
 }

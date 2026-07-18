@@ -47,6 +47,15 @@ bool DriveTrimProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
     return layouts.getMainInputChannelSet() == out;
 }
 
+void DriveTrimProcessor::updatePeakAtomic (std::atomic<float>& atomicPeak, float blockPeak)
+{
+    float current = atomicPeak.load (std::memory_order_relaxed);
+    while (blockPeak > current
+           && ! atomicPeak.compare_exchange_weak (current, blockPeak, std::memory_order_relaxed))
+    {
+    }
+}
+
 void DriveTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                        juce::MidiBuffer&)
 {
@@ -54,6 +63,11 @@ void DriveTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, buffer.getNumSamples());
+
+    const auto inputBlockPeak = buffer.getMagnitude (0, buffer.getNumSamples());
+    updatePeakAtomic (inputPeak, inputBlockPeak);
+    if (inputBlockPeak >= 1.0f)
+        inputClipped.store (true, std::memory_order_relaxed);
 
     const float drive = driveParam->load();
 
@@ -77,6 +91,11 @@ void DriveTrimProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     // -----------------------------------
 
     outputGain.process (ctx);
+
+    const auto outputBlockPeak = buffer.getMagnitude (0, buffer.getNumSamples());
+    updatePeakAtomic (outputPeak, outputBlockPeak);
+    if (outputBlockPeak >= 1.0f)
+        outputClipped.store (true, std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* DriveTrimProcessor::createEditor()

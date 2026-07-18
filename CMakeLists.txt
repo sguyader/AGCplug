@@ -34,7 +34,8 @@ juce_add_binary_data(AGCOilData SOURCES
 target_sources(AGCOil PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/KnobLookAndFeel.cpp)
+    Source/KnobLookAndFeel.cpp
+    Source/LevelMeter.cpp)
 
 target_compile_definitions(AGCOil PUBLIC
     JUCE_WEB_BROWSER=0
